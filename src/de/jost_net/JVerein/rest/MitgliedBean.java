@@ -10,7 +10,6 @@ import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 
-import javax.mail.internet.AddressException;
 import javax.servlet.http.HttpServletRequest;
 
 import org.json.JSONObject;
@@ -49,6 +48,7 @@ import de.willuhn.jameica.webadmin.annotation.Path;
 import de.willuhn.jameica.webadmin.annotation.Request;
 import de.willuhn.jameica.webadmin.rest.AutoRestBean;
 import de.willuhn.util.ApplicationException;
+import jakarta.mail.internet.AddressException;
 
 /**
  * REST-Bean zum Zugriff auf die Mitglieder.
@@ -131,19 +131,6 @@ public class MitgliedBean implements AutoRestBean
       + "  <li><b>sterbetag</b>: optional: Sterbedatum</li>"
       + "  <li><b>vermerk1</b>: optional: Vermerk1</li>"
       + "  <li><b>vermerk2</b>: optional: Vererk2</li>"
-
-      + "  <li><b>ktoipersonenart</b>: optional: Kontoinhaber Personenart</li>"
-      + "  <li><b>ktoianrede</b>: optional: Kontoinhaber Anrede</li>"
-      + "  <li><b>ktoititel</b>: optional: Kontoinhaber Titel</li>"
-      + "  <li><b>ktoiname</b>: optional: Kontoinhaber Name</li>"
-      + "  <li><b>ktoivorname</b>: optional: Kontoinhaber Vorname</li>"
-      + "  <li><b>ktoistrasse</b>: optional: Kontoinhaber Strasse</li>"
-      + "  <li><b>ktoiadressierungszusatz</b>: optional: Kontoinhaber Adresszusatz</li>"
-      + "  <li><b>ktoiplz</b>: optional: Kontoinhaber PLZ</li>"
-      + "  <li><b>ktoiort</b>: optional: Kontoinhaber Ort</li>"
-      + "  <li><b>ktoistaat</b>: optional: Kontoinhaber Staat</li>"
-      + "  <li><b>ktoiemail</b>: optional: Kontoinhaber Email</li>"
-      + "  <li><b>ktoigeschlecht</b>: optional: Kontoinhaber Geschlecht</li>"
 
       + "  <li><b>zahlungstermin</b>: Optional: Zahlungstermin (default 1: Monatlich\n"
       + "31: Vierteljährlich (Jan./Apr./Juli/Okt)\n"
@@ -399,7 +386,7 @@ public class MitgliedBean implements AutoRestBean
     while(it.hasNext())
     {
       Zusatzbetrag z = it.next();
-      if(z.isOffen(new Date()))
+      if(z.isAktiv(new Date()))
         list.add(z);
     }
 
@@ -448,7 +435,7 @@ public class MitgliedBean implements AutoRestBean
       String betrag = request.getParameter("betrag");
       if (betrag != null && betrag.length() != 0)
       {
-        z.setBetrag(Double.parseDouble(betrag));
+        z.setBetrag(new BigDecimal(betrag));
       }
       else
         throw new ApplicationException(
@@ -717,7 +704,7 @@ public class MitgliedBean implements AutoRestBean
           .getParameter("individuellerbeitrag");
       if (individuellerBeitrag != null)
       {
-        m.setIndividuellerBeitrag(Double.valueOf(individuellerBeitrag));
+        m.setIndividuellerBeitrag(new BigDecimal(individuellerBeitrag));
       }
       else
       {
@@ -873,69 +860,6 @@ public class MitgliedBean implements AutoRestBean
           && !geschlecht.toLowerCase().equals("o"))
         throw new ApplicationException("Ungültiges Geschlecht: " + geschlecht);
       m.setGeschlecht(geschlecht);
-    }
-
-    // jverein 4.x consolidated the 12 separate ktoi* fields (Anrede, Titel,
-    // Vorname, Name, Adressierungszusatz, Strasse, PLZ, Ort, Staat, Email,
-    // Personenart, Geschlecht) into a single freeform Mitglied.setKontoinhaber
-    // string. We preserve input validation (email format, geschlecht enum)
-    // and the existing personenart fallback, then assemble whatever name
-    // parts were provided into a single Kontoinhaber line.
-    String ktoiadressierungszusatz = request
-        .getParameter("ktoiadressierungszusatz");
-    String ktoianrede = request.getParameter("ktoianrede");
-    String ktoiemail = request.getParameter("ktoiemail");
-    String ktoiname = request.getParameter("ktoiname");
-    String ktoiort = request.getParameter("ktoiort");
-    String ktoipersonenart = request.getParameter("ktoipersonenart");
-    String ktoiplz = request.getParameter("ktoiplz");
-    String ktoistaat = request.getParameter("ktoistaat");
-    String ktoistrasse = request.getParameter("ktoistrasse");
-    String ktoititel = request.getParameter("ktoititel");
-    String ktoivorname = request.getParameter("ktoivorname");
-    String ktoigeschlecht = request.getParameter("ktoigeschlecht");
-
-    if (ktoiemail != null && ktoiemail.length() != 0)
-    {
-      try
-      {
-        EmailValidator.isValid(ktoiemail);
-      }
-      catch (AddressException ex)
-      {
-        throw new ApplicationException("Ungültige Email: " + ktoiemail);
-      }
-    }
-
-    if (ktoigeschlecht != null && ktoigeschlecht.length() != 0)
-    {
-      if (!ktoigeschlecht.toLowerCase().equals("m")
-          && !ktoigeschlecht.toLowerCase().equals("w")
-          && !ktoigeschlecht.toLowerCase().equals("o"))
-        throw new ApplicationException(
-            "Ungültiges Geschlecht: " + ktoigeschlecht);
-    }
-
-    if (ktoipersonenart == null || ktoipersonenart.length() == 0)
-    {
-      if (m.getPersonenart() == null)
-        m.setPersonenart("N");
-    }
-
-    StringBuilder kontoinhaber = new StringBuilder();
-    for (String part : new String[] { ktoianrede, ktoititel, ktoivorname,
-        ktoiname })
-    {
-      if (part != null && part.length() != 0)
-      {
-        if (kontoinhaber.length() > 0)
-          kontoinhaber.append(' ');
-        kontoinhaber.append(part);
-      }
-    }
-    if (kontoinhaber.length() > 0)
-    {
-      m.setKontoinhaber(kontoinhaber.toString());
     }
 
     String kuendigung = request.getParameter("kuendigung");
